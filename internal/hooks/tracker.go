@@ -160,7 +160,8 @@ func applyTurn(s session.Session, st *state, now time.Time) session.Session {
 		} else if s.Status == session.Idle || s.Status == session.Stale {
 			s.Status = session.Working
 		}
-	case !st.Done.IsZero() && !s.Modified.After(st.Done.Add(2*time.Second)):
+	case !st.Done.IsZero() && s.Subagents == 0 && !s.Modified.After(st.Done.Add(2*time.Second)):
+		// Turn over, and no subagent left working in the background.
 		s.Status, s.Tool = session.Idle, ""
 	}
 	return s

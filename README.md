@@ -50,7 +50,7 @@ Claude account, and it consumes no tokens.
 
 | On the screen                 | Meaning                                         |
 |-------------------------------|-------------------------------------------------|
-| green screen, scrolling lines | Claude is writing or a tool is running          |
+| green screen, scrolling lines | Claude is writing or a tool is running, or subagents are at work (“3 sous-agents…”, also when they run in the background after the turn) |
 | amber screen + `!` bubble     | Claude Code waits for you: a permission, a question, a plan to approve (the desk flashes after 5 minutes) |
 | blinking red screen           | was working, nothing moved for 10 minutes (most likely the window was closed mid-turn) |
 | dark screen, eyes closed      | the turn is over: your move                     |

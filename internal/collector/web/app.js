@@ -22,7 +22,7 @@ function doing(s) {
   }
   if (s.status === 'working') {
     if (!s.tool) return 'réfléchit…';
-    if (s.tool === 'Task' || s.tool === 'Agent') return 'sous-agent…';
+    if (s.tool === 'Task' || s.tool === 'Agent') return s.subagents > 1 ? s.subagents + ' sous-agents…' : 'sous-agent…';
     return s.tool;
   }
   return LABELS[s.status] || s.status;

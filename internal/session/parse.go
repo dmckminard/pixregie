@@ -70,6 +70,9 @@ type state struct {
 	conv time.Time
 	// started is the first prompt or reply: when the session was opened.
 	started time.Time
+	// sidechain reads a subagent's own transcript, where every entry is
+	// marked as sidechain.
+	sidechain bool
 }
 
 func newState() *state {
@@ -77,7 +80,7 @@ func newState() *state {
 }
 
 func (s *state) apply(e *entry) {
-	if e.IsSidechain { // subagent traffic; the parent chain carries the status
+	if e.IsSidechain && !s.sidechain { // subagent traffic in the parent's file
 		return
 	}
 	if e.Cwd != "" {
@@ -220,6 +223,7 @@ type Options struct {
 	Machine    string
 	StaleAfter time.Duration // "working" with no file activity for this long -> Stale
 	Now        time.Time
+	sidechain  bool // a subagent's transcript
 }
 
 // AsksUser reports whether a tool waits for the user's answer: a question
@@ -245,7 +249,7 @@ func parseFile(path string, opt Options, sub time.Time) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
-	st, err := parse(f, fi.Size())
+	st, err := parse(f, fi.Size(), opt.sidechain)
 	if err != nil {
 		return Session{}, err
 	}
@@ -292,12 +296,13 @@ func applyStale(s *Session, opt Options) {
 	}
 }
 
-func parse(r io.ReaderAt, size int64) (*state, error) {
+func parse(r io.ReaderAt, size int64, sidechain bool) (*state, error) {
 	off := size - tailBytes
 	if off < 0 {
 		off = 0
 	}
 	st := newState()
+	st.sidechain = sidechain
 	// Summaries are written at the top of a resumed transcript, beyond the
 	// tail of a long one: read the head for titles only.
 	if off > 0 {

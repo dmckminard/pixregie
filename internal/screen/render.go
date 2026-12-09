@@ -452,7 +452,10 @@ func label(s session.Session, now time.Time) string {
 		switch s.Tool {
 		case "":
 			return "réfléchit…"
-		case "Task", "Agent": // waiting for a subagent
+		case "Task", "Agent": // subagents at work
+			if s.Subagents > 1 {
+				return fmt.Sprintf("%d sous-agents…", s.Subagents)
+			}
 			return "sous-agent…"
 		}
 		return s.Tool

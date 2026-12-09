@@ -48,6 +48,8 @@ type Session struct {
 	// Open is true when Claude Code reported the session as running
 	// (SessionStart hook seen, no SessionEnd yet).
 	Open bool `json:"open,omitempty"`
+	// Subagents is how many of the session's subagents are working.
+	Subagents int `json:"subagents,omitempty"`
 	// Set by the Pi for its debug page, never trusted from agents.
 	Hidden bool `json:"hidden,omitempty"`
 	Pinned bool `json:"pinned,omitempty"`

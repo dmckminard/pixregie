@@ -33,6 +33,7 @@ func Scan(root string, within time.Duration, opt Options) ([]Session, error) {
 		return nil, err
 	}
 	var out []Session
+	var live []string
 	for _, f := range files {
 		fi, err := os.Stat(f)
 		if err != nil || !fi.Mode().IsRegular() {
@@ -45,14 +46,20 @@ func Scan(root string, within time.Duration, opt Options) ([]Session, error) {
 		if within > 0 && opt.Now.Sub(fi.ModTime()) > within {
 			continue
 		}
-		sub := subagentActivity(filepath.Join(filepath.Dir(f), id))
+		sub, active, subFiles := subagents(filepath.Join(filepath.Dir(f), id), opt)
+		live = append(live, subFiles...)
 		s, err := cache.parse(f, fi, sub, opt)
 		if err != nil {
 			continue // unreadable file: skip, never fail the whole scan
 		}
+		// Subagents can work while the parent waits for them, or in the
+		// background after the parent's turn is over.
+		if s.Subagents = active; active > 0 && (s.Status == Idle || s.Status == Stale) {
+			s.Status, s.Tool = Working, "Agent"
+		}
 		out = append(out, s)
 	}
-	cache.keep(files)
+	cache.keep(append(live, files...))
 	sort.Slice(out, func(i, j int) bool { return out[i].Modified.After(out[j].Modified) })
 	return out, nil
 }
@@ -77,7 +84,7 @@ func (c *parseCache) parse(path string, fi os.FileInfo, sub time.Time, opt Optio
 	e, ok := c.m[path]
 	c.mu.Unlock()
 	if !ok || e.size != fi.Size() || !e.mod.Equal(fi.ModTime()) || !e.sub.Equal(sub) {
-		raw, err := parseFile(path, Options{Machine: opt.Machine}, sub)
+		raw, err := parseFile(path, Options{Machine: opt.Machine, sidechain: opt.sidechain}, sub)
 		if err != nil {
 			return Session{}, err
 		}
@@ -106,15 +113,27 @@ func (c *parseCache) keep(files []string) {
 	c.mu.Unlock()
 }
 
-// subagentActivity is the newest write among a session's subagent
-// transcripts (zero if none).
-func subagentActivity(dir string) time.Time {
-	var t time.Time
-	files, _ := filepath.Glob(filepath.Join(dir, "*", "*.jsonl"))
+// subagents reads a session's subagent transcripts: their newest write,
+// how many are working (or waiting for the user), and the files read.
+func subagents(dir string, opt Options) (latest time.Time, active int, files []string) {
+	files, _ = filepath.Glob(filepath.Join(dir, "*", "*.jsonl"))
+	sopt := opt
+	sopt.sidechain = true
 	for _, f := range files {
-		if fi, err := os.Stat(f); err == nil && fi.ModTime().After(t) {
-			t = fi.ModTime()
+		fi, err := os.Stat(f)
+		if err != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		if fi.ModTime().After(latest) {
+			latest = fi.ModTime()
+		}
+		if opt.Now.Sub(fi.ModTime()) > 24*time.Hour {
+			continue // long finished: not worth reading
+		}
+		s, err := cache.parse(f, fi, time.Time{}, sopt)
+		if err == nil && (s.Status == Working || s.Status == Waiting) {
+			active++
 		}
 	}
-	return t
+	return latest, active, files
 }

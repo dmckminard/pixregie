@@ -217,3 +217,27 @@ func TestTitleWriteIsNotActivity(t *testing.T) {
 		t.Fatalf("got %s at %v", s.Status, s.Modified)
 	}
 }
+
+// Subagents launched in the background keep working after the parent's
+// turn: the session is working, with the number of active subagents.
+func TestBackgroundSubagents(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel string, mtime time.Time, lines ...string) {
+		p := filepath.Join(root, rel)
+		os.MkdirAll(filepath.Dir(p), 0o700)
+		os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o600)
+		os.Chtimes(p, mtime, mtime)
+	}
+	side := func(l string) string { return strings.Replace(l, `{"type":`, `{"isSidechain":true,"type":`, 1) }
+	write("-p/main.jsonl", now.Add(-time.Minute), lPrompt, lEndTurn)
+	write("-p/main/subagents/agent-1.jsonl", now.Add(-5*time.Second), side(lPrompt), side(lToolUse))
+	write("-p/main/subagents/agent-2.jsonl", now.Add(-3*time.Second), side(lPrompt), side(lToolUse))
+	write("-p/main/subagents/agent-3.jsonl", now.Add(-30*time.Second), side(lPrompt), side(lEndTurn))
+	got, err := Scan(root, 24*time.Hour, Options{Now: now, StaleAfter: 10 * time.Minute})
+	if err != nil || len(got) != 1 {
+		t.Fatalf("%v %+v", err, got)
+	}
+	if s := got[0]; s.Status != Working || s.Subagents != 2 || s.Tool != "Agent" {
+		t.Fatalf("got %s/%q subagents=%d", s.Status, s.Tool, s.Subagents)
+	}
+}

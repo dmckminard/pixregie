@@ -88,6 +88,7 @@ func (s *Store) Put(machine string, r Report) {
 		x.Entrypoint = trim(x.Entrypoint)
 		x.Title = trim(x.Title)
 		x.Hidden, x.Pinned = false, false // the Pi decides, not agents
+		x.Subagents = min(max(x.Subagents, 0), 99)
 		switch x.Status {
 		case session.Working, session.Waiting, session.Idle, session.Stale:
 		default:
