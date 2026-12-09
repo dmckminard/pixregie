@@ -142,6 +142,9 @@ var counterOrder = []struct {
 	{session.Idle, hex("#4b4763")},
 }
 
+// maxMinis is how many subagents are drawn on a desk.
+const maxMinis = 4
+
 // UrgentAfter is how long a session may wait for an answer before its
 // desk starts flashing.
 const UrgentAfter = 5 * time.Minute
@@ -424,6 +427,25 @@ func (c *canvas) desk(x, y, w int, s session.Session, i int, accent color.RGBA, 
 	c.fill(x+16, y+90, x+16+160, y+90+12, th.deskTop)
 	c.fill(x+20, y+106, x+20+152, y+106+28, cOutline)
 	c.fill(x+24, y+106, x+24+144, y+106+24, th.desk)
+
+	// Subagents at work: small operators on the desk's front, up to four,
+	// then "+N".
+	if n := s.Subagents; n > 0 && (s.Status == session.Working || s.Status == session.Waiting) {
+		shown := min(n, maxMinis)
+		for k := 0; k < shown; k++ {
+			l := looks[(i+k+1)%len(looks)]
+			bob := 0
+			if (o.Frame+k)%2 == 1 {
+				bob = -1
+			}
+			c.sprite(x+30+k*28, y+109+bob, spriteOperator, map[byte]color.RGBA{
+				'h': l.hair, 's': l.skin, 'e': cOutline, 'd': cOutline, 'k': cOutline, 'c': mix(accent, th.desk, 0.35),
+			}, 2)
+		}
+		if n > shown {
+			c.text(c.f.label, x+30+shown*28, c.vcenter(c.f.label, y+106, 24), fmt.Sprintf("+%d", n-shown), cText, 0)
+		}
+	}
 
 	if flash {
 		amber := hex("#fbbf24")
